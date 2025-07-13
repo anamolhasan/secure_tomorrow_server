@@ -43,6 +43,10 @@ const client = new MongoClient(process.env.MONGODB_URI, {
   },
 })
 async function run() {
+
+  const db = client.db('Secure_Tomorrow')
+  const usersCollection = db.collection('users')
+
   try {
     // Generate jwt token
     app.post('/jwt', async (req, res) => {
@@ -72,6 +76,34 @@ async function run() {
         res.status(500).send(err)
       }
     })
+
+// save or update a users info in db
+    app.post('/user', async (req, res) => {
+      const userData = req.body
+      userData.role = 'customer'
+      userData.created_at = new Date().toISOString()
+      userData.last_loggedIn = new Date().toISOString()
+      const query = {
+        email: userData?.email,
+      }
+      const alreadyExists = await usersCollection.findOne(query)
+      console.log('User already exists: ', !!alreadyExists)
+      if (!!alreadyExists) {
+        console.log('Updating user data......')
+        const result = await usersCollection.updateOne(query, {
+          $set: { last_loggedIn: new Date().toISOString() },
+        })
+        return res.send(result)
+      }
+
+      console.log('Creating user data......')
+      // return console.log(userData)
+      const result = await usersCollection.insertOne(userData)
+      res.send(result)
+    })
+
+
+
 
     // Send a ping to confirm a successful connection
     await client.db('admin').command({ ping: 1 })
