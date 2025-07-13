@@ -77,6 +77,7 @@ async function run() {
       }
     })
 
+
 // save or update a users info in db
     app.post('/user', async (req, res) => {
       const userData = req.body
@@ -103,6 +104,40 @@ async function run() {
     })
 
 
+        // get all users for admin
+    app.get('/all-users', verifyToken, verifyAdmin, async (req, res) => {
+      console.log(req.user)
+      const filter = {
+        email: {
+          $ne: req?.user?.email,
+        },
+      }
+      const result = await usersCollection.find(filter).toArray()
+      res.send(result)
+    })
+
+
+        // update a user's role
+    app.patch(
+      '/user/role/update/:email',
+      verifyToken,
+      verifyAdmin,
+      async (req, res) => {
+        const email = req.params.email
+        const { role } = req.body
+        console.log(role)
+        const filter = { email: email }
+        const updateDoc = {
+          $set: { 
+            role,
+            status: 'verified',
+          },
+        }
+        const result = await usersCollection.updateOne(filter, updateDoc)
+        console.log(result)
+        res.send(result)
+      }
+    )
 
 
     // Send a ping to confirm a successful connection
