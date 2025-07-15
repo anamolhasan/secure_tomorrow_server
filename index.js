@@ -195,6 +195,28 @@ app.get('/policies', async (req, res) => {
       res.send(result)
     })
 
+    // পলিসি আপডেট করার রাউট
+app.patch('/policies/:id', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const id = req.params.id;
+    const updatedData = req.body;  // frontend থেকে যেই নতুন ডাটা আসবে
+
+    const filter = { _id: new ObjectId(id) };
+    const updateDoc = { $set: updatedData };
+
+    const result = await policiesCollection.updateOne(filter, updateDoc);
+
+    if (result.matchedCount === 0) {
+      return res.status(404).send({ message: 'পলিসি পাওয়া যায়নি' });
+    }
+
+    res.send({ success: true, message: 'পলিসি সফলভাবে আপডেট হয়েছে' });
+  } catch (error) {
+    console.error('পলিসি আপডেট করতে সমস্যা:', error);
+    res.status(500).send({ success: false, message: 'সার্ভার এরর' });
+  }
+});
+
     // ✅ DELETE a policy by ID
 app.delete('/policies/:id', verifyToken, verifyAdmin, async (req, res) => {
   try {
