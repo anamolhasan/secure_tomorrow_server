@@ -62,6 +62,22 @@ async function run() {
 
       next()
     }
+
+      const verifyAgent = async (req, res, next) => {
+      const email = req?.user?.email
+      const user = await usersCollection.findOne({
+        email,
+      })
+      console.log(user?.role)
+      if (!user || user?.role !== 'agent')
+        return res
+          .status(403)
+          .send({ message: 'Agent only Actions!', role: user?.role })
+
+      next()
+    }
+
+
     // Generate jwt token
     app.post('/jwt', async (req, res) => {
       const email = req.body
@@ -178,6 +194,29 @@ app.get('/policies', async (req, res) => {
       const result = await policiesCollection.insertOne(plant)
       res.send(result)
     })
+
+    // ✅ DELETE a policy by ID
+app.delete('/policies/:id', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const id = req.params.id;
+    const result = await policiesCollection.deleteOne({ _id: new ObjectId(id) });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).send({ message: 'Policy not found or already deleted.' });
+    }
+
+    res.send({ success: true, message: 'Policy deleted successfully.' });
+  } catch (error) {
+    console.error('Error deleting policy:', error);
+    res.status(500).send({ success: false, message: 'Internal Server Error' });
+  }
+});
+
+
+
+
+
+
 
     // Send a ping to confirm a successful connection
     await client.db('admin').command({ ping: 1 })
