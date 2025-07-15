@@ -161,6 +161,17 @@ async function run() {
       }
     )
 
+    // get all policies
+app.get('/policies', async (req, res) => {
+  try {
+    const result = await policiesCollection.find().toArray();
+    res.send(result);
+  } catch (error) {
+    console.error('Error fetching policies:', error);
+    res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
+
      // add a plant in db
     app.post('/add-policies', verifyToken,  async (req, res) => {
       const plant = req.body
