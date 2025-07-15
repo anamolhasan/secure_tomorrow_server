@@ -46,8 +46,22 @@ async function run() {
 
   const db = client.db('Secure_Tomorrow')
   const usersCollection = db.collection('users')
+  const policiesCollection = db.collection('policies')
 
   try {
+     const verifyAdmin = async (req, res, next) => {
+      const email = req?.user?.email
+      const user = await usersCollection.findOne({
+        email,
+      })
+      console.log(user?.role)
+      if (!user || user?.role !== 'admin')
+        return res
+          .status(403)
+          .send({ message: 'Admin only Actions!', role: user?.role })
+
+      next()
+    }
     // Generate jwt token
     app.post('/jwt', async (req, res) => {
       const email = req.body
@@ -147,6 +161,12 @@ async function run() {
       }
     )
 
+     // add a plant in db
+    app.post('/add-policies', verifyToken,  async (req, res) => {
+      const plant = req.body
+      const result = await policiesCollection.insertOne(plant)
+      res.send(result)
+    })
 
     // Send a ping to confirm a successful connection
     await client.db('admin').command({ ping: 1 })
