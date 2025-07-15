@@ -162,8 +162,16 @@ async function run() {
       verifyAdmin,
       async (req, res) => {
         const email = req.params.email
+
+         // check if target user is admin
+    const targetUser = await usersCollection.findOne({ email });
+    if (targetUser?.role === "admin") {
+      return res.status(403).send({ message: "Cannot modify admin role." });
+    }
+    
         const { role } = req.body
         console.log(role)
+
         const filter = { email: email }
         const updateDoc = {
           $set: { 
