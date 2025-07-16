@@ -1,38 +1,38 @@
-require('dotenv').config()
-const express = require('express')
-const cors = require('cors')
-const cookieParser = require('cookie-parser')
-const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb')
-const jwt = require('jsonwebtoken')
+require("dotenv").config();
+const express = require("express");
+const cors = require("cors");
+const cookieParser = require("cookie-parser");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+const jwt = require("jsonwebtoken");
 
-const port = process.env.PORT || 3000
-const app = express()
+const port = process.env.PORT || 3000;
+const app = express();
 // middleware
 const corsOptions = {
-  origin: ['http://localhost:5173', 'http://localhost:5174'],
+  origin: ["http://localhost:5173", "http://localhost:5174"],
   credentials: true,
   optionSuccessStatus: 200,
-}
-app.use(cors(corsOptions))
+};
+app.use(cors(corsOptions));
 
-app.use(express.json())
-app.use(cookieParser())
+app.use(express.json());
+app.use(cookieParser());
 
 const verifyToken = async (req, res, next) => {
-  const token = req.cookies?.token
+  const token = req.cookies?.token;
 
   if (!token) {
-    return res.status(401).send({ message: 'unauthorized access' })
+    return res.status(401).send({ message: "unauthorized access" });
   }
   jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, (err, decoded) => {
     if (err) {
-      console.log(err)
-      return res.status(401).send({ message: 'unauthorized access' })
+      console.log(err);
+      return res.status(401).send({ message: "unauthorized access" });
     }
-    req.user = decoded
-    next()
-  })
-}
+    req.user = decoded;
+    next();
+  });
+};
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(process.env.MONGODB_URI, {
@@ -41,228 +41,267 @@ const client = new MongoClient(process.env.MONGODB_URI, {
     strict: true,
     deprecationErrors: true,
   },
-})
+});
 async function run() {
-
-  const db = client.db('Secure_Tomorrow')
-  const usersCollection = db.collection('users')
-  const policiesCollection = db.collection('policies')
+  const db = client.db("Secure_Tomorrow");
+  const usersCollection = db.collection("users");
+  const policiesCollection = db.collection("policies");
 
   try {
-     const verifyAdmin = async (req, res, next) => {
-      const email = req?.user?.email
+    const verifyAdmin = async (req, res, next) => {
+      const email = req?.user?.email;
       const user = await usersCollection.findOne({
         email,
-      })
-      console.log(user?.role)
-      if (!user || user?.role !== 'admin')
+      });
+      console.log(user?.role);
+      if (!user || user?.role !== "admin")
         return res
           .status(403)
-          .send({ message: 'Admin only Actions!', role: user?.role })
+          .send({ message: "Admin only Actions!", role: user?.role });
 
-      next()
-    }
+      next();
+    };
 
-      const verifyAgent = async (req, res, next) => {
-      const email = req?.user?.email
+    const verifyAgent = async (req, res, next) => {
+      const email = req?.user?.email;
       const user = await usersCollection.findOne({
         email,
-      })
-      console.log(user?.role)
-      if (!user || user?.role !== 'agent')
+      });
+      console.log(user?.role);
+      if (!user || user?.role !== "agent")
         return res
           .status(403)
-          .send({ message: 'Agent only Actions!', role: user?.role })
+          .send({ message: "Agent only Actions!", role: user?.role });
 
-      next()
-    }
-
+      next();
+    };
 
     // Generate jwt token
-    app.post('/jwt', async (req, res) => {
-      const email = req.body
+    app.post("/jwt", async (req, res) => {
+      const email = req.body;
       const token = jwt.sign(email, process.env.ACCESS_TOKEN_SECRET, {
-        expiresIn: '365d',
-      })
+        expiresIn: "365d",
+      });
       res
-        .cookie('token', token, {
+        .cookie("token", token, {
           httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
+          secure: process.env.NODE_ENV === "production",
+          sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
         })
-        .send({ success: true })
-    })
+        .send({ success: true });
+    });
     // Logout
-    app.get('/logout', async (req, res) => {
+    app.get("/logout", async (req, res) => {
       try {
         res
-          .clearCookie('token', {
+          .clearCookie("token", {
             maxAge: 0,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
+            secure: process.env.NODE_ENV === "production",
+            sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
           })
-          .send({ success: true })
+          .send({ success: true });
       } catch (err) {
-        res.status(500).send(err)
+        res.status(500).send(err);
       }
-    })
+    });
 
-
-// save or update a users info in db
-    app.post('/user', async (req, res) => {
-      const userData = req.body
-      userData.role = 'customer'
-      userData.created_at = new Date().toISOString()
-      userData.last_loggedIn = new Date().toISOString()
+    // save or update a users info in db
+    app.post("/user", async (req, res) => {
+      const userData = req.body;
+      userData.role = "customer";
+      userData.created_at = new Date().toISOString();
+      userData.last_loggedIn = new Date().toISOString();
       const query = {
         email: userData?.email,
-      }
-      const alreadyExists = await usersCollection.findOne(query)
-      console.log('User already exists: ', !!alreadyExists)
+      };
+      const alreadyExists = await usersCollection.findOne(query);
+      console.log("User already exists: ", !!alreadyExists);
       if (!!alreadyExists) {
-        console.log('Updating user data......')
+        console.log("Updating user data......");
         const result = await usersCollection.updateOne(query, {
           $set: { last_loggedIn: new Date().toISOString() },
-        })
-        return res.send(result)
+        });
+        return res.send(result);
       }
 
-      console.log('Creating user data......')
+      console.log("Creating user data......");
       // return console.log(userData)
-      const result = await usersCollection.insertOne(userData)
-      res.send(result)
-    })
+      const result = await usersCollection.insertOne(userData);
+      res.send(result);
+    });
 
-
-        // get all users for admin
-    app.get('/all-users', verifyToken, verifyAdmin, async (req, res) => {
-      console.log(req.user)
+    // get all users for admin
+    app.get("/all-users", verifyToken, verifyAdmin, async (req, res) => {
+      console.log(req.user);
       const filter = {
         email: {
           $ne: req?.user?.email,
         },
-      }
-      const result = await usersCollection.find(filter).toArray()
-      res.send(result)
-    })
+      };
+      const result = await usersCollection.find(filter).toArray();
+      res.send(result);
+    });
 
-     // get a user's role
-    app.get('/user/role/:email', async (req, res) => {
-      const email = req.params.email
-      const result = await usersCollection.findOne({ email })
-      if (!result) return res.status(404).send({ message: 'User Not Found.' })
-      res.send({ role: result?.role })
-    })
+    // get a user's role
+    app.get("/user/role/:email", async (req, res) => {
+      const email = req.params.email;
+      const result = await usersCollection.findOne({ email });
+      if (!result) return res.status(404).send({ message: "User Not Found." });
+      res.send({ role: result?.role });
+    });
 
-
-        // update a user's role
+    // update a user's role
     app.patch(
-      '/user/role/update/:email',
+      "/user/role/update/:email",
       verifyToken,
       verifyAdmin,
       async (req, res) => {
-        const email = req.params.email
+        const email = req.params.email;
 
-         // check if target user is admin
-    const targetUser = await usersCollection.findOne({ email });
-    if (targetUser?.role === "admin") {
-      return res.status(403).send({ message: "Cannot modify admin role." });
-    }
-    
-        const { role } = req.body
-        console.log(role)
-
-        const filter = { email: email }
-        const updateDoc = {
-          $set: { 
-            role,
-            status: 'verified',
-          },
+        // check if target user is admin
+        const targetUser = await usersCollection.findOne({ email });
+        if (targetUser?.role === "admin") {
+          return res.status(403).send({ message: "Cannot modify admin role." });
         }
-        const result = await usersCollection.updateOne(filter, updateDoc)
-        console.log(result)
-        res.send(result)
+
+        const { role } = req.body;
+        console.log(role);
+
+        const filter = { email: email };
+        const updateDoc = {
+          $set: {
+            role,
+            status: "verified",
+          },
+        };
+        const result = await usersCollection.updateOne(filter, updateDoc);
+        console.log(result);
+        res.send(result);
       }
-    )
+    );
 
     // get all policies
-app.get('/policies', async (req, res) => {
+    // app.get("/policies", async (req, res) => {
+    //   try {
+    //     const result = await policiesCollection.find().toArray();
+    //     res.send(result);
+    //   } catch (error) {
+    //     console.error("Error fetching policies:", error);
+    //     res.status(500).send({ message: "Internal Server Error" });
+    //   }
+    // });
+
+    // Backend: Get filtered + paginated policies
+    app.get("/policies", async (req, res) => {
+      try {
+        const { category, page = 1, limit = 9 } = req.query;
+
+        const query = {};
+        if (category) {
+          query.category = category;
+        }
+
+        const skip = (parseInt(page) - 1) * parseInt(limit);
+
+        const total = await policiesCollection.countDocuments(query);
+        const policies = await policiesCollection
+          .find(query)
+          .skip(skip)
+          .limit(parseInt(limit))
+          .toArray();
+
+        res.send({
+          total,
+          page: parseInt(page),
+          limit: parseInt(limit),
+          totalPages: Math.ceil(total / limit),
+          policies,
+        });
+      } catch (error) {
+        console.error("Error fetching policies:", error);
+        res.status(500).send({ message: "Internal Server Error" });
+      }
+    });
+
+    app.get("/policies/:id", async (req, res) => {
+  const id = req.params.id;
   try {
-    const result = await policiesCollection.find().toArray();
-    res.send(result);
+    const policy = await policiesCollection.findOne({ _id: new ObjectId(id) });
+    if (!policy) return res.status(404).send({ message: "Not found" });
+    res.send(policy);
   } catch (error) {
-    console.error('Error fetching policies:', error);
-    res.status(500).send({ message: 'Internal Server Error' });
+    res.status(500).send({ message: "Invalid ID or server error" });
   }
 });
 
-     // add a plant in db
-    app.post('/add-policies', verifyToken,  async (req, res) => {
-      const plant = req.body
-      const result = await policiesCollection.insertOne(plant)
-      res.send(result)
-    })
+
+    // add a plant in db
+    app.post("/add-policies", verifyToken, async (req, res) => {
+      const plant = req.body;
+      const result = await policiesCollection.insertOne(plant);
+      res.send(result);
+    });
 
     // পলিসি আপডেট করার রাউট
-app.patch('/policies/:id', verifyToken, verifyAdmin, async (req, res) => {
-  try {
-    const id = req.params.id;
-    const updatedData = req.body;  // frontend থেকে যেই নতুন ডাটা আসবে
+    app.patch("/policies/:id", verifyToken, verifyAdmin, async (req, res) => {
+      try {
+        const id = req.params.id;
+        const updatedData = req.body; // frontend থেকে যেই নতুন ডাটা আসবে
 
-    const filter = { _id: new ObjectId(id) };
-    const updateDoc = { $set: updatedData };
+        const filter = { _id: new ObjectId(id) };
+        const updateDoc = { $set: updatedData };
 
-    const result = await policiesCollection.updateOne(filter, updateDoc);
+        const result = await policiesCollection.updateOne(filter, updateDoc);
 
-    if (result.matchedCount === 0) {
-      return res.status(404).send({ message: 'পলিসি পাওয়া যায়নি' });
-    }
+        if (result.matchedCount === 0) {
+          return res.status(404).send({ message: "পলিসি পাওয়া যায়নি" });
+        }
 
-    res.send({ success: true, message: 'পলিসি সফলভাবে আপডেট হয়েছে' });
-  } catch (error) {
-    console.error('পলিসি আপডেট করতে সমস্যা:', error);
-    res.status(500).send({ success: false, message: 'সার্ভার এরর' });
-  }
-});
+        res.send({ success: true, message: "পলিসি সফলভাবে আপডেট হয়েছে" });
+      } catch (error) {
+        console.error("পলিসি আপডেট করতে সমস্যা:", error);
+        res.status(500).send({ success: false, message: "সার্ভার এরর" });
+      }
+    });
 
     // ✅ DELETE a policy by ID
-app.delete('/policies/:id', verifyToken, verifyAdmin, async (req, res) => {
-  try {
-    const id = req.params.id;
-    const result = await policiesCollection.deleteOne({ _id: new ObjectId(id) });
+    app.delete("/policies/:id", verifyToken, verifyAdmin, async (req, res) => {
+      try {
+        const id = req.params.id;
+        const result = await policiesCollection.deleteOne({
+          _id: new ObjectId(id),
+        });
 
-    if (result.deletedCount === 0) {
-      return res.status(404).send({ message: 'Policy not found or already deleted.' });
-    }
+        if (result.deletedCount === 0) {
+          return res
+            .status(404)
+            .send({ message: "Policy not found or already deleted." });
+        }
 
-    res.send({ success: true, message: 'Policy deleted successfully.' });
-  } catch (error) {
-    console.error('Error deleting policy:', error);
-    res.status(500).send({ success: false, message: 'Internal Server Error' });
-  }
-});
-
-
-
-
-
-
+        res.send({ success: true, message: "Policy deleted successfully." });
+      } catch (error) {
+        console.error("Error deleting policy:", error);
+        res
+          .status(500)
+          .send({ success: false, message: "Internal Server Error" });
+      }
+    });
 
     // Send a ping to confirm a successful connection
-    await client.db('admin').command({ ping: 1 })
+    await client.db("admin").command({ ping: 1 });
     console.log(
-      'Pinged your deployment. You successfully connected to MongoDB!'
-    )
+      "Pinged your deployment. You successfully connected to MongoDB!"
+    );
   } finally {
     // Ensures that the client will close when you finish/error
   }
 }
-run().catch(console.dir)
+run().catch(console.dir);
 
-app.get('/', (req, res) => {
-  res.send('Hello from Secure Tomorrow Server..')
-})
+app.get("/", (req, res) => {
+  res.send("Hello from Secure Tomorrow Server..");
+});
 
 app.listen(port, () => {
-  console.log(`Secure Tomorrow is running on port http://localhost:${port}`)
-})
+  console.log(`Secure Tomorrow is running on port http://localhost:${port}`);
+});
