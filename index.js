@@ -335,6 +335,12 @@ app.post("/blogs", async (req, res) => {
   res.send(result);
 });
 
+app.get("/blogs", async (req, res) => {
+  const result = await blogsCollection.find().toArray();
+  res.send(result);
+});
+
+
 
 
 
