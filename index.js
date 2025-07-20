@@ -46,6 +46,9 @@ async function run() {
   const db = client.db("Secure_Tomorrow");
   const usersCollection = db.collection("users");
   const policiesCollection = db.collection("policies");
+  const quotesCollection = db.collection("quotes");
+  const applicationsCollection = db.collection("applications");
+  const blogsCollection = db.collection('blogs')
 
   try {
     const verifyAdmin = async (req, res, next) => {
@@ -224,16 +227,17 @@ async function run() {
     });
 
     app.get("/policies/:id", async (req, res) => {
-  const id = req.params.id;
-  try {
-    const policy = await policiesCollection.findOne({ _id: new ObjectId(id) });
-    if (!policy) return res.status(404).send({ message: "Not found" });
-    res.send(policy);
-  } catch (error) {
-    res.status(500).send({ message: "Invalid ID or server error" });
-  }
-});
-
+      const id = req.params.id;
+      try {
+        const policy = await policiesCollection.findOne({
+          _id: new ObjectId(id),
+        });
+        if (!policy) return res.status(404).send({ message: "Not found" });
+        res.send(policy);
+      } catch (error) {
+        res.status(500).send({ message: "Invalid ID or server error" });
+      }
+    });
 
     // add a plant in db
     app.post("/add-policies", verifyToken, async (req, res) => {
@@ -286,6 +290,53 @@ async function run() {
           .send({ success: false, message: "Internal Server Error" });
       }
     });
+
+    // POST: Calculate premium estimate
+app.post("/get-quote", verifyToken, async (req, res) => {
+  try {
+    const { age, gender, coverage, duration, smoker } = req.body;
+
+    // Premium calculation logic (example only)
+    const baseRate = 323; // per 10,000 coverage
+    let multiplier = 1;
+    if (age > 30) multiplier += 0.2;
+    if (smoker === "yes") multiplier += 0.5;
+    if (gender === "female") multiplier -= 0.1;
+
+    const monthly = ((coverage / 10000) * baseRate * multiplier) / 12;
+    const annual = monthly * 12;
+
+    res.send({ monthly: monthly.toFixed(2), annual: annual.toFixed(2) });
+  } catch (err) {
+    res.status(500).send({ message: "Failed to calculate quote." });
+  }
+});
+
+// POST: Submit application form
+app.post("/submit-application", verifyToken, async (req, res) => {
+  try {
+    const formData = req.body;
+    formData.email = req.user.email;
+    formData.status = "Pending";
+    formData.submittedAt = new Date();
+    const result = await applicationsCollection.insertOne(formData);
+    res.send(result);
+  } catch (error) {
+    res.status(500).send({ message: "Failed to submit application." });
+  }
+});
+
+
+
+// ----- BLOG API start ------------
+app.post("/blogs", async (req, res) => {
+  const blog = req.body;
+  const result = await blogsCollection.insertOne(blog);
+  res.send(result);
+});
+
+
+
 
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
