@@ -355,6 +355,18 @@ app.patch("/blogs/:id", async (req, res) => {
   res.send(updated.value);
 });
 
+app.put("/blogs/:id", async (req, res) => {
+  const id = req.params.id;
+  const updatedBlog = req.body;
+
+  const result = await blogsCollection.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: updatedBlog }
+  );
+  res.send(result);
+});
+
+
 
 
 
