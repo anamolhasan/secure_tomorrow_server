@@ -340,6 +340,22 @@ app.get("/blogs", async (req, res) => {
   res.send(result);
 });
 
+app.patch("/blogs/:id", async (req, res) => {
+  const id = req.params.id;
+  const blog = await blogsCollection.findOne({ _id: new ObjectId(id) });
+
+  if (!blog) return res.status(404).send({ error: "Blog not found" });
+
+  const updated = await blogsCollection.findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    { $inc: { visits: 1 } },
+    { returnDocument: "after" }
+  );
+
+  res.send(updated.value);
+});
+
+
 
 
 
