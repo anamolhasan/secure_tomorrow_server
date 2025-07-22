@@ -195,36 +195,39 @@ async function run() {
     // });
 
     // Backend: Get filtered + paginated policies
-    app.get("/policies", async (req, res) => {
-      try {
-        const { category, page = 1, limit = 9 } = req.query;
+ app.get('/policies', async (req, res) => {
+  const { category, keyword = '', page = 1, limit = 9 } = req.query;
+  
+  // Query তৈরির সময় keyword দিয়ে title বা category খুঁজবে
+  const query = {
+    $or: [
+      { title: { $regex: keyword, $options: 'i' } },
+      { category: { $regex: keyword, $options: 'i' } },
+    ],
+  };
 
-        const query = {};
-        if (category) {
-          query.category = category;
-        }
+  // যদি category দেওয়া থাকে, তাহলে category অনুসারে ফিল্টার হবে
+  if (category) {
+    query.category = category;
+  }
 
-        const skip = (parseInt(page) - 1) * parseInt(limit);
+  const skip = (page - 1) * limit;
+  
+  // এখানে সঠিক collection এর নাম ব্যবহার করতে হবে
+  const total = await policiesCollection.countDocuments(query);
+  const policies = await policiesCollection
+    .find(query)
+    .skip(skip)
+    .limit(parseInt(limit))
+    .toArray();
 
-        const total = await policiesCollection.countDocuments(query);
-        const policies = await policiesCollection
-          .find(query)
-          .skip(skip)
-          .limit(parseInt(limit))
-          .toArray();
+  const totalPages = Math.ceil(total / limit);
 
-        res.send({
-          total,
-          page: parseInt(page),
-          limit: parseInt(limit),
-          totalPages: Math.ceil(total / limit),
-          policies,
-        });
-      } catch (error) {
-        console.error("Error fetching policies:", error);
-        res.status(500).send({ message: "Internal Server Error" });
-      }
-    });
+  res.send({ policies, totalPages });
+});
+
+
+
 
     app.get("/policies/:id", async (req, res) => {
       const id = req.params.id;
