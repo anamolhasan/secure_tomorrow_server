@@ -358,6 +358,16 @@ app.patch("/applications/:id/status", verifyToken, verifyAdmin, async (req, res)
 });
 
 
+app.get("/agents", verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const result = await usersCollection.find({ role: "agent" }).toArray();
+    res.send(result);
+  } catch (error) {
+    res.status(500).send({ message: "Failed to load agents" });
+  }
+});
+
+
 
 
 
