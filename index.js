@@ -369,6 +369,19 @@ app.get("/agents", verifyToken, verifyAdmin, async (req, res) => {
 
 
 
+// ------- NEWS Letter subscription --------
+
+app.post('/newsletter', async (req, res) => {
+  try {
+    const data = req.body; // { name, email }
+    const result = await db.collection('newsletter').insertOne(data);
+    res.send(result);
+  } catch (err) {
+    res.status(500).send({ error: 'Failed to save subscription' });
+  }
+});
+
+
 
 
 // ----- BLOG API start ------------
