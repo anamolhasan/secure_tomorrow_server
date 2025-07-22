@@ -49,6 +49,7 @@ async function run() {
   const quotesCollection = db.collection("quotes");
   const applicationsCollection = db.collection("applications");
   const blogsCollection = db.collection('blogs')
+  const claimsCollection = client.db("secureTomorrowDB").collection("claims");
 
   try {
     const verifyAdmin = async (req, res, next) => {
@@ -411,6 +412,29 @@ app.patch("/application-status/:id", verifyToken, verifyAgent, async (req, res) 
 });
 
 
+// ----- api claims ----
+
+// Get all pending claims
+app.get('/claims', async (req, res) => {
+  const status = req.query.status;
+  const query = status ? { status } : {};
+  const result = await claimsCollection.find(query).toArray();
+  res.send(result);
+});
+
+// Approve a claim
+app.patch('/claims/:id', async (req, res) => {
+  const id = req.params.id;
+  const updateDoc = {
+    $set: {
+      status: "approved"
+    }
+  };
+  const result = await claimsCollection.updateOne({ _id: new ObjectId(id) }, updateDoc);
+  res.send(result);
+});
+
+
 
 
 // ------- NEWS Letter subscription --------
@@ -424,6 +448,45 @@ app.post('/newsletter', async (req, res) => {
     res.status(500).send({ error: 'Failed to save subscription' });
   }
 });
+
+
+// customer ----------
+// ইউজারের পলিসি গুলো নিয়ে আসা (user email দিয়ে filter)
+app.get('/my-policies', verifyToken, async (req, res) => {
+  const email = req.user.email;
+  const policies = await applicationsCollection.find({ email }).toArray();
+  res.send(policies);
+});
+
+// রিভিউ সাবমিট করার API
+app.post('/reviews', verifyToken, async (req, res) => {
+  const { policyId, rating, feedback } = req.body;
+  const review = {
+    policyId,
+    rating,
+    feedback,
+    userEmail: req.user.email,
+    createdAt: new Date(),
+  };
+  const result = await db.collection('reviews').insertOne(review);
+  res.send(result);
+});
+
+// হোমপেজে দেখানোর জন্য টেস্টিমোনিয়াল (রিভিউ)
+app.get('/reviews', async (req, res) => {
+  const reviews = await db.collection('reviews').find().toArray();
+  res.send(reviews);
+});
+
+
+
+//---------- Approved policies -----------
+app.get('/approved-policies', verifyToken, async (req, res) => {
+  const email = req.user.email;
+  const policies = await applicationsCollection.find({ email, status: "Approved" }).toArray();
+  res.send(policies);
+});
+
 
 
 
