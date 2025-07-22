@@ -371,6 +371,47 @@ app.get("/agents", verifyToken, verifyAdmin, async (req, res) => {
 });
 
 
+// --------- Application --------
+// ✅ এই রাউটে এজেন্ট নিজের কাছে অ্যাসাইন হওয়া সব অ্যাপ্লিকেশন দেখতে পারবে
+app.get("/applications/agent", verifyToken, verifyAgent, async (req, res) => {
+  try {
+    const email = req.user.email;
+    const result = await applicationsCollection
+      .find({ assignedAgent: email })
+      .toArray();
+    res.send(result);
+  } catch (error) {
+    res.status(500).send({ error: "Failed to fetch assigned applications" });
+  }
+});
+
+app.patch("/application-status/:id", verifyToken, verifyAgent, async (req, res) => {
+  const id = req.params.id;
+  const { status, policyId } = req.body;
+
+  try {
+    // স্ট্যাটাস আপডেট
+    const updateRes = await applicationsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { status: status } }
+    );
+
+    // যদি Approved হয়, তাহলে ঐ policy এর purchaseCount বাড়াতে হবে
+    if (status === "Approved" && policyId) {
+      await policiesCollection.updateOne(
+        { _id: new ObjectId(policyId) },
+        { $inc: { purchaseCount: 1 } }
+      );
+    }
+
+    res.send(updateRes);
+  } catch (err) {
+    res.status(500).send({ error: "Failed to update status" });
+  }
+});
+
+
+
 
 // ------- NEWS Letter subscription --------
 
