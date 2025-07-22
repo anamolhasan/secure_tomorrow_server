@@ -327,6 +327,19 @@ app.post("/submit-application", verifyToken, async (req, res) => {
 });
 
 
+// --------- Manage application -------------
+app.get("/applications", verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const result = await applicationsCollection.find().toArray();
+    res.send(result);
+  } catch (error) {
+    res.status(500).send({ message: "Failed to fetch applications" });
+  }
+});
+
+
+
+
 
 // ----- BLOG API start ------------
 app.post("/blogs", async (req, res) => {
@@ -335,10 +348,46 @@ app.post("/blogs", async (req, res) => {
   res.send(result);
 });
 
-app.get("/blogs", async (req, res) => {
-  const result = await blogsCollection.find().toArray();
-  res.send(result);
+// সব blog পাবলিকলি দেখানোর জন্য — All Blogs Page এর জন্য
+app.get('/blogs', async (req, res) => {
+  try {
+    const blogs = await blogsCollection.find().toArray();
+    res.send(blogs);
+  } catch (error) {
+    res.status(500).send({ message: 'Failed to fetch blogs' });
+  }
 });
+
+
+app.get('/blogs', verifyToken, async (req, res) => {
+  const email = req.query.email;
+  const user = await usersCollection.findOne({ email });
+  let blogs;
+
+  if (user?.role === 'admin') {
+    blogs = await blogsCollection.find().toArray(); // সব ব্লগ
+  } else {
+    blogs = await blogsCollection.find({ authorEmail: email }).toArray(); // seller-specific
+  }
+
+  res.send(blogs);
+});
+
+// app.get("/blogs", async (req, res) => {
+//   const result = await blogsCollection.find().toArray();
+//   res.send(result);
+// });
+
+app.get('/blogs/:id', async (req, res) => {
+  const id = req.params.id;
+  try {
+    const blog = await blogsCollection.findOne({ _id: new ObjectId(id) });
+    res.send(blog);
+  } catch (error) {
+    res.status(500).send({ message: 'Failed to fetch blog' });
+  }
+});
+
 
 app.patch("/blogs/:id", async (req, res) => {
   const id = req.params.id;
@@ -354,6 +403,21 @@ app.patch("/blogs/:id", async (req, res) => {
 
   res.send(updated.value);
 });
+
+// Express.js (server side)
+app.patch('/blogs/visit/:id', async (req, res) => {
+  const id = req.params.id;
+  try {
+    const result = await blogsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $inc: { visitCount: 1 } }
+    );
+    res.send(result);
+  } catch (err) {
+    res.status(500).send({ message: 'Failed to update visit count' });
+  }
+});
+
 
 app.put("/blogs/:id", async (req, res) => {
   const id = req.params.id;
