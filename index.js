@@ -338,6 +338,26 @@ app.get("/applications", verifyToken, verifyAdmin, async (req, res) => {
 });
 
 
+app.patch("/applications/:id/status", verifyToken, verifyAdmin, async (req, res) => {
+  const id = req.params.id;
+  const { status, agentEmail } = req.body;
+
+  const updateDoc = {
+    $set: {
+      status,
+      ...(agentEmail && { assignedAgent: agentEmail }),
+    },
+  };
+
+  const result = await applicationsCollection.updateOne(
+    { _id: new ObjectId(id) },
+    updateDoc
+  );
+
+  res.send(result);
+});
+
+
 
 
 
