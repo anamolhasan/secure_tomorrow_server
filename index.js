@@ -4,15 +4,24 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const jwt = require("jsonwebtoken");
+const Stripe = require("stripe");
+
+// const multer = require("multer");
+// const upload = multer({ dest: "uploads/" });
 
 const port = process.env.PORT || 3000;
 const app = express();
 // middleware
 const corsOptions = {
-  origin: ["http://localhost:5173", "http://localhost:5174"],
+  origin: ["http://localhost:5173" ],
+  // origin: ["http://localhost:5173", "https://tomorrow-130f9.web.app"],
   credentials: true,
   optionSuccessStatus: 200,
 };
+
+// Stripe
+const stripe = Stripe(process.env.STRIPE_SK_KEY);
+
 app.use(cors(corsOptions));
 
 app.use(express.json());
@@ -35,7 +44,9 @@ const verifyToken = async (req, res, next) => {
 };
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
-const client = new MongoClient(process.env.MONGODB_URI, {
+
+const uri =`mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.0ksef.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`
+const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
     strict: true,
@@ -49,7 +60,8 @@ async function run() {
   const quotesCollection = db.collection("quotes");
   const applicationsCollection = db.collection("applications");
   const blogsCollection = db.collection('blogs')
-  const claimsCollection = client.db("secureTomorrowDB").collection("claims");
+  const claimsCollection = db.collection("claims")
+  const reviewsCollection = db.collection("reviews");
 
   try {
     const verifyAdmin = async (req, res, next) => {
@@ -184,6 +196,23 @@ async function run() {
       }
     );
 
+    // Featured Agents API
+app.get("/featured-agents", async (req, res) => {
+  try {
+    const agents = await usersCollection
+      .find({ role: "agent" })
+      .project({ name: 1, photoURL: 1, experience: 1, specialties: 1 })
+      .limit(3)
+      .toArray();
+
+    res.send(agents);
+  } catch (error) {
+    console.error("Error fetching agents:", error);
+    res.status(500).send({ message: "Failed to load agents" });
+  }
+});
+
+
     // get all policies
     // app.get("/policies", async (req, res) => {
     //   try {
@@ -230,18 +259,30 @@ async function run() {
 
 
 
-    app.get("/policies/:id", async (req, res) => {
-      const id = req.params.id;
-      try {
-        const policy = await policiesCollection.findOne({
-          _id: new ObjectId(id),
-        });
-        if (!policy) return res.status(404).send({ message: "Not found" });
-        res.send(policy);
-      } catch (error) {
-        res.status(500).send({ message: "Invalid ID or server error" });
-      }
+app.get("/policies/:id", async (req, res) => {
+  const id = req.params.id;
+
+  // ID ভ্যালিডেশন
+  if (!ObjectId.isValid(id)) {
+    return res.status(400).send({ message: "Invalid ID format" });
+  }
+
+  try {
+    const policy = await policiesCollection.findOne({
+      _id: new ObjectId(id),
     });
+
+    if (!policy) {
+      return res.status(404).send({ message: "Policy not found" });
+    }
+
+    res.send(policy);
+  } catch (error) {
+    console.error("Error fetching policy:", error);
+    res.status(500).send({ message: "Server error" });
+  }
+});
+
 
     // add a plant in db
     app.post("/add-policies", verifyToken, async (req, res) => {
@@ -415,7 +456,7 @@ app.patch("/application-status/:id", verifyToken, verifyAgent, async (req, res) 
 // ----- api claims ----
 
 // Get all pending claims
-app.get('/claims', async (req, res) => {
+app.get('/claims',verifyToken, async (req, res) => {
   const status = req.query.status;
   const query = status ? { status } : {};
   const result = await claimsCollection.find(query).toArray();
@@ -423,7 +464,7 @@ app.get('/claims', async (req, res) => {
 });
 
 // Approve a claim
-app.patch('/claims/:id', async (req, res) => {
+app.patch('/claims/:id',verifyToken, async (req, res) => {
   const id = req.params.id;
   const updateDoc = {
     $set: {
@@ -458,23 +499,55 @@ app.get('/my-policies', verifyToken, async (req, res) => {
   res.send(policies);
 });
 
-// রিভিউ সাবমিট করার API
-app.post('/reviews', verifyToken, async (req, res) => {
-  const { policyId, rating, feedback } = req.body;
-  const review = {
-    policyId,
-    rating,
-    feedback,
-    userEmail: req.user.email,
-    createdAt: new Date(),
-  };
-  const result = await db.collection('reviews').insertOne(review);
-  res.send(result);
+// রিভিউ সাবমিট করার API (নাম ও ছবি সহ)
+// app.post('/reviews',  async (req, res) => {
+//   const { policyId, rating, feedback } = req.body;
+
+//   // ইউজারের তথ্য (নাম ও ছবি) বের করা
+//   const user = await usersCollection.findOne({ email: req.user.email });
+//   const review = {
+//     policyId,
+//     rating,
+//     feedback,
+//     userEmail: req.user.email,
+//     userName: user?.name || "Anonymous",
+//     userImage: user?.photoURL || "https://i.ibb.co/2kR1Bcg/default-user.png",
+//     createdAt: new Date(),
+//   };
+
+//   const result = await reviewsCollection.insertOne(review);
+//   res.send(result);
+// });
+
+app.post('/reviews', async (req, res) => {
+  try {
+    const { policyId, rating, feedback, userEmail } = req.body;
+
+    // ইউজারের তথ্য বের করা (ইমেইল থেকে)
+    const user = await usersCollection.findOne({ email: userEmail });
+
+    const review = {
+      policyId,
+      rating,
+      feedback,
+      userEmail,
+      userName: user?.name || "Anonymous",
+      userImage: user?.photoURL || "https://i.ibb.co/2kR1Bcg/default-user.png",
+      createdAt: new Date(),
+    };
+
+    const result = await reviewsCollection.insertOne(review);
+    res.send(result);
+  } catch (error) {
+    console.error("Review submission error:", error.message);
+    res.status(500).send({ message: "Internal server error" });
+  }
 });
 
-// হোমপেজে দেখানোর জন্য টেস্টিমোনিয়াল (রিভিউ)
+
+// হোমপেজে সর্বশেষ ৫ রিভিউ
 app.get('/reviews', async (req, res) => {
-  const reviews = await db.collection('reviews').find().toArray();
+  const reviews = await reviewsCollection.find().sort({ createdAt: -1 }).limit(5).toArray();
   res.send(reviews);
 });
 
@@ -488,6 +561,75 @@ app.get('/approved-policies', verifyToken, async (req, res) => {
 });
 
 
+// ======================
+// Stripe Payment Routes
+// ======================
+
+// 1) Create Payment Intent
+app.post("/api/create-payment-intent", verifyToken, async (req, res) => {
+  const { premium } = req.body;
+  const amount = parseInt(premium * 100); // convert to cents
+
+  try {
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount,
+      currency: "usd",
+      payment_method_types: ["card"],
+    });
+
+    res.send({ clientSecret: paymentIntent.client_secret });
+  } catch (error) {
+    console.error("Payment Intent Error:", error.message);
+    res.status(500).send({ error: error.message });
+  }
+});
+
+//  Update Application After Payment
+
+app.patch("/api/applications/payment/:id", verifyToken, async (req, res) => {
+  const { id } = req.params;
+  const { transactionId, policyId } = req.body;
+
+  try {
+    const result = await applicationsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          paymentStatus: "Paid",
+          transactionId,
+          paymentDate: new Date(),
+          status: "Active",
+        },
+      }
+    );
+
+    // Increase policy purchase count
+    if (policyId) {
+      await policiesCollection.updateOne(
+        { _id: new ObjectId(policyId) },
+        { $inc: { purchaseCount: 1 } }
+      );
+    }
+
+    res.send({ success: true, message: "Payment updated successfully", result });
+  } catch (error) {
+    console.error("Payment Update Error:", error);
+    res.status(500).send({ error: "Failed to update payment" });
+  }
+});
+
+
+
+
+// ------------
+// GET /policies/popular
+app.get("/policies/popular", async (req, res) => {
+  const result = await policiesCollection.find()
+    .sort({ popularity: -1 })
+    .limit(6)
+    .toArray();
+  res.send(result);
+});
 
 
 
@@ -594,10 +736,10 @@ app.delete("/blogs/:id", async (req, res) => {
 
 
     // Send a ping to confirm a successful connection
-    await client.db("admin").command({ ping: 1 });
-    console.log(
-      "Pinged your deployment. You successfully connected to MongoDB!"
-    );
+    // await client.db("admin").command({ ping: 1 });
+    // console.log(
+    //   "Pinged your deployment. You successfully connected to MongoDB!"
+    // );
   } finally {
     // Ensures that the client will close when you finish/error
   }
