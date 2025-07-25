@@ -4,10 +4,8 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const jwt = require("jsonwebtoken");
-const Stripe = require("stripe");
 
-// const multer = require("multer");
-// const upload = multer({ dest: "uploads/" });
+
 
 const port = process.env.PORT || 3000;
 const app = express();
@@ -20,7 +18,7 @@ const corsOptions = {
 };
 
 // Stripe
-const stripe = Stripe(process.env.STRIPE_SK_KEY);
+const stripe = require('stripe')(process.env.STRIPE_SK_KEY);
 
 app.use(cors(corsOptions));
 
@@ -566,58 +564,42 @@ app.get('/approved-policies', verifyToken, async (req, res) => {
 // ======================
 
 // 1) Create Payment Intent
-app.post("/api/create-payment-intent", verifyToken, async (req, res) => {
-  const { premium } = req.body;
-  const amount = parseInt(premium * 100); // convert to cents
+app.post("/create-payment-intent", async (req, res) => {
+  const { amount } = req.body;
+
+  if (!amount) {
+    return res.status(400).json({ error: "Amount is required" });
+  }
 
   try {
     const paymentIntent = await stripe.paymentIntents.create({
-      amount,
+      amount: parseInt(amount),
       currency: "usd",
       payment_method_types: ["card"],
     });
 
-    res.send({ clientSecret: paymentIntent.client_secret });
-  } catch (error) {
-    console.error("Payment Intent Error:", error.message);
-    res.status(500).send({ error: error.message });
+    res.send({
+      clientSecret: paymentIntent.client_secret,
+    });
+  } catch (err) {
+    console.error("Stripe error:", err);
+    res.status(500).send({ error: "Payment Intent creation failed" });
   }
 });
 
-//  Update Application After Payment
 
-app.patch("/api/applications/payment/:id", verifyToken, async (req, res) => {
-  const { id } = req.params;
-  const { transactionId, policyId } = req.body;
+// server-side route
+app.patch("/applications/payment/:id", async (req, res) => {
+  const id = req.params.id;
+  const updateInfo = req.body;
 
-  try {
-    const result = await applicationsCollection.updateOne(
-      { _id: new ObjectId(id) },
-      {
-        $set: {
-          paymentStatus: "Paid",
-          transactionId,
-          paymentDate: new Date(),
-          status: "Active",
-        },
-      }
-    );
+  const result = await applicationsCollection.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: updateInfo }
+  );
 
-    // Increase policy purchase count
-    if (policyId) {
-      await policiesCollection.updateOne(
-        { _id: new ObjectId(policyId) },
-        { $inc: { purchaseCount: 1 } }
-      );
-    }
-
-    res.send({ success: true, message: "Payment updated successfully", result });
-  } catch (error) {
-    console.error("Payment Update Error:", error);
-    res.status(500).send({ error: "Failed to update payment" });
-  }
+  res.send(result);
 });
-
 
 
 
