@@ -11,8 +11,8 @@ const port = process.env.PORT || 3000;
 const app = express();
 // middleware
 const corsOptions = {
-  origin: ["http://localhost:5173" ],
-  // origin: [ "https://tomorrow-130f9.web.app"],
+  // origin: ["http://localhost:5173" ],
+  origin: [ "https://tomorrow-130f9.web.app"],
   credentials: true,
   optionSuccessStatus: 200,
 };
@@ -60,6 +60,7 @@ async function run() {
   const blogsCollection = db.collection('blogs')
   const claimsCollection = db.collection("claims")
   const reviewsCollection = db.collection("reviews");
+   const ordersCollection = db.collection('orders')
 
   try {
     const verifyAdmin = async (req, res, next) => {
@@ -194,21 +195,6 @@ async function run() {
       }
     );
 
-    // Featured Agents API
-app.get("/featured-agents", async (req, res) => {
-  try {
-    const agents = await usersCollection
-      .find({ role: "agent" })
-      .project({ name: 1, photoURL: 1, experience: 1, specialties: 1 })
-      .limit(3)
-      .toArray();
-
-    res.send(agents);
-  } catch (error) {
-    console.error("Error fetching agents:", error);
-    res.status(500).send({ message: "Failed to load agents" });
-  }
-});
 
 
     // get all policies
@@ -450,6 +436,23 @@ app.patch("/application-status/:id", verifyToken, verifyAgent, async (req, res) 
   }
 });
 
+// Featured Agents API
+app.get("/featured-agents", async (req, res) => {
+  try {
+    const agents = await usersCollection
+      .find({ role: "agent" })
+      .project({ name: 1, email: 1, image: 1, experience: 1, specialties: 1 })
+      .limit(3)
+      .toArray();
+
+    res.send(agents);
+  } catch (error) {
+    console.error("Error fetching agents:", error);
+    res.status(500).send({ message: "Failed to load agents" });
+  }
+});
+
+
 
 // ----- api claims ----
 
@@ -497,25 +500,8 @@ app.get('/my-policies', verifyToken, async (req, res) => {
   res.send(policies);
 });
 
-// রিভিউ সাবমিট করার API (নাম ও ছবি সহ)
-// app.post('/reviews',  async (req, res) => {
-//   const { policyId, rating, feedback } = req.body;
 
-//   // ইউজারের তথ্য (নাম ও ছবি) বের করা
-//   const user = await usersCollection.findOne({ email: req.user.email });
-//   const review = {
-//     policyId,
-//     rating,
-//     feedback,
-//     userEmail: req.user.email,
-//     userName: user?.name || "Anonymous",
-//     userImage: user?.photoURL || "https://i.ibb.co/2kR1Bcg/default-user.png",
-//     createdAt: new Date(),
-//   };
 
-//   const result = await reviewsCollection.insertOne(review);
-//   res.send(result);
-// });
 
 app.post('/reviews', async (req, res) => {
   try {
@@ -530,7 +516,7 @@ app.post('/reviews', async (req, res) => {
       feedback,
       userEmail,
       userName: user?.name || "Anonymous",
-      userImage: user?.photoURL || "https://i.ibb.co/2kR1Bcg/default-user.png",
+      userImage: user?.image || "https://i.ibb.co/2kR1Bcg/default-user.png",
       createdAt: new Date(),
     };
 
@@ -606,12 +592,14 @@ app.patch("/applications/payment/:id", async (req, res) => {
 // ------------
 // GET /policies/popular
 app.get("/policies/popular", async (req, res) => {
-  const result = await policiesCollection.find()
-    .sort({ popularity: -1 })
+  const result = await policiesCollection
+    .find()
+    .sort({ popularity: -1 }) // sort by popularity descending
     .limit(6)
     .toArray();
   res.send(result);
 });
+
 
 
 
@@ -647,10 +635,7 @@ app.get('/blogs', verifyToken, async (req, res) => {
   res.send(blogs);
 });
 
-// app.get("/blogs", async (req, res) => {
-//   const result = await blogsCollection.find().toArray();
-//   res.send(result);
-// });
+
 
 app.get('/blogs/:id', async (req, res) => {
   const id = req.params.id;
@@ -678,19 +663,7 @@ app.patch("/blogs/:id", async (req, res) => {
   res.send(updated.value);
 });
 
-// Express.js (server side)
-// app.patch('/blogs/visit/:id', async (req, res) => {
-//   const id = req.params.id;
-//   try {
-//     const result = await blogsCollection.updateOne(
-//       { _id: new ObjectId(id) },
-//       { $inc: { visitCount: 1 } }
-//     );
-//     res.send(result);
-//   } catch (err) {
-//     res.status(500).send({ message: 'Failed to update visit count' });
-//   }
-// });
+
 app.patch('/blogs/:id/visit', async (req, res) => {
   const { id } = req.params;
   try {
@@ -708,8 +681,6 @@ app.patch('/blogs/:id/visit', async (req, res) => {
     res.status(500).send({ message: 'Failed to update visit count' });
   }
 });
-
-
 
 
 app.put("/blogs/:id", async (req, res) => {
@@ -742,8 +713,6 @@ app.put("/blogs/:id", async (req, res) => {
     res.status(500).send({ success: false, message: "Server error" });
   }
 });
-
-
 
 app.delete("/blogs/:id", async (req, res) => {
   const id = req.params.id;
