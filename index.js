@@ -623,7 +623,7 @@ app.post("/blogs", async (req, res) => {
 });
 
 // সব blog পাবলিকলি দেখানোর জন্য — All Blogs Page এর জন্য
-app.get('/blogs', async (req, res) => {
+app.get('/blogs-public', async (req, res) => {
   try {
     const blogs = await blogsCollection.find().toArray();
     res.send(blogs);
@@ -679,18 +679,37 @@ app.patch("/blogs/:id", async (req, res) => {
 });
 
 // Express.js (server side)
-app.patch('/blogs/visit/:id', async (req, res) => {
-  const id = req.params.id;
+// app.patch('/blogs/visit/:id', async (req, res) => {
+//   const id = req.params.id;
+//   try {
+//     const result = await blogsCollection.updateOne(
+//       { _id: new ObjectId(id) },
+//       { $inc: { visitCount: 1 } }
+//     );
+//     res.send(result);
+//   } catch (err) {
+//     res.status(500).send({ message: 'Failed to update visit count' });
+//   }
+// });
+app.patch('/blogs/:id/visit', async (req, res) => {
+  const { id } = req.params;
   try {
     const result = await blogsCollection.updateOne(
       { _id: new ObjectId(id) },
       { $inc: { visitCount: 1 } }
     );
-    res.send(result);
-  } catch (err) {
+    if (result.modifiedCount === 1) {
+      res.send({ message: 'Visit count incremented' });
+    } else {
+      res.status(404).send({ message: 'Blog not found' });
+    }
+  } catch (error) {
+    console.error(error);
     res.status(500).send({ message: 'Failed to update visit count' });
   }
 });
+
+
 
 
 app.put("/blogs/:id", async (req, res) => {
