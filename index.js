@@ -12,7 +12,7 @@ const app = express();
 // middleware
 const corsOptions = {
   origin: ["http://localhost:5173" ],
-  // origin: ["http://localhost:5173", "https://tomorrow-130f9.web.app"],
+  // origin: [ "https://tomorrow-130f9.web.app"],
   credentials: true,
   optionSuccessStatus: 200,
 };
@@ -697,12 +697,33 @@ app.put("/blogs/:id", async (req, res) => {
   const id = req.params.id;
   const updatedBlog = req.body;
 
-  const result = await blogsCollection.updateOne(
-    { _id: new ObjectId(id) },
-    { $set: updatedBlog }
-  );
-  res.send(result);
+  if (!ObjectId.isValid(id)) {
+    return res.status(400).send({ message: "Invalid blog ID" });
+  }
+
+  try {
+    const result = await blogsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          title: updatedBlog.title,
+          image: updatedBlog.image,
+          details: updatedBlog.details,
+        },
+      }
+    );
+
+    if (result.modifiedCount > 0) {
+      res.send({ success: true, message: "Blog updated successfully" });
+    } else {
+      res.status(404).send({ success: false, message: "Blog not found or no change" });
+    }
+  } catch (error) {
+    console.error("Update Error:", error);
+    res.status(500).send({ success: false, message: "Server error" });
+  }
 });
+
 
 
 app.delete("/blogs/:id", async (req, res) => {
